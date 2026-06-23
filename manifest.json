@@ -1,11 +1,11 @@
 {
   "name": "Grade 9 Math Handouts",
   "short_name": "MathG9",
-  "description": "Quarterly Math Handouts for Grade 9",
+  "description": "Trimester Math Handouts for Grade 9",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#4f46e5",
-  "theme_color": "#4f46e5",
+  "background_color": "#0284c7",
+  "theme_color": "#0284c7",
   "icons": [
     {
       "src": "https://cdn-icons-png.flaticon.com/512/3426/3426653.png",

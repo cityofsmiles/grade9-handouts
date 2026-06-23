@@ -9,17 +9,17 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#4f46e5">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0284c7">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js');
-    });
-  }
-</script>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js');
+        });
+      }
+    </script>
 
     <style>
         @keyframes fadeIn {
@@ -27,7 +27,6 @@
             to { opacity: 1; transform: translateY(0); }
         }
         .animate-fade-in { animation: fadeIn 0.3s ease-out; }
-        /* Custom scrollbar for a cleaner look */
         ::-webkit-scrollbar { width: 6px; }
         ::-webkit-scrollbar-track { background: #f1f1f1; }
         ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
@@ -54,14 +53,14 @@
             const [handouts, setHandouts] = useState([]);
             const [loading, setLoading] = useState(true);
             const [error, setError] = useState(null);
-            const [selectedQuarter, setSelectedQuarter] = useState(null); 
+            const [selectedTerm, setSelectedTerm] = useState(null); 
             const [showCopyNotif, setShowCopyNotif] = useState(false);
             
             const isInitialMount = useRef(true);
 
-        const BASE_SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSuKwvfH5xbgk7hXzB92cibvOHibGYnYEM2W7QW_EC_BxugV0u3AnfO1-tR1mykXe78yVKSGreu9l5K/pub";
-	
-            const quarters = ['1st', '2nd', '3rd', '4th'];
+            // TODO: Update this URL with your Grade 9 Google Sheets Published URL if different
+            const BASE_SHEET_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSuKwvfH5xbgk7hXzB92cibvOHibGYnYEM2W7QW_EC_BxugV0u3AnfO1-tR1mykXe78yVKSGreu9l5K/pub";
+            const terms = ['Term-1', 'Term-2', 'Term-3'];
 
             const createSlug = (title) => {
                 return title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
@@ -70,18 +69,21 @@
             const parseURL = () => {
                 const hash = window.location.hash.slice(1);
                 if (hash) {
-                    const match = hash.match(/^(\d[a-z]{2})-(\d+)-/);
+                    // Matches formats like #term-1-0-lesson-slug
+                    const match = hash.match(/^(term-\d)-(\d+)-/i);
                     if (match) {
-                        return { quarter: match[1], index: parseInt(match[2]) };
+                        // Normalize back to case-sensitive match array values
+                        const normalizedTerm = terms.find(t => t.toLowerCase() === match[1].toLowerCase());
+                        return { term: normalizedTerm || 'Term-1', index: parseInt(match[2]) };
                     }
                 }
                 return null;
             };
 
-            const updateURL = (quarter, index) => {
+            const updateURL = (term, index) => {
                 if (handouts[index]) {
                     const slug = createSlug(handouts[index].title);
-                    const newHash = `#${quarter}-${index}-${slug}`;
+                    const newHash = `#${term.toLowerCase()}-${index}-${slug}`;
                     if (window.location.hash !== newHash) {
                         window.history.replaceState(null, null, newHash);
                     }
@@ -90,14 +92,14 @@
 
             useEffect(() => {
                 const urlData = parseURL();
-                const initialQuarter = (urlData && quarters.includes(urlData.quarter)) ? urlData.quarter : '1st';
-                setSelectedQuarter(initialQuarter);
-                fetchHandouts(initialQuarter, urlData);
+                const initialTerm = (urlData && terms.includes(urlData.term)) ? urlData.term : 'Term-1';
+                setSelectedTerm(initialTerm);
+                fetchHandouts(initialTerm, urlData);
 
                 const handleHashChange = () => {
                     const data = parseURL();
                     if (data) {
-                        if (data.quarter !== selectedQuarter) setSelectedQuarter(data.quarter);
+                        if (data.term !== selectedTerm) setSelectedTerm(data.term);
                         else setCurrentIndex(data.index);
                     }
                 };
@@ -108,20 +110,20 @@
 
             useEffect(() => {
                 if (isInitialMount.current) isInitialMount.current = false;
-                else if (selectedQuarter) fetchHandouts(selectedQuarter);
-            }, [selectedQuarter]);
+                else if (selectedTerm) fetchHandouts(selectedTerm);
+            }, [selectedTerm]);
 
             useEffect(() => {
-                if (handouts.length > 0 && !loading && selectedQuarter) {
-                    updateURL(selectedQuarter, currentIndex);
+                if (handouts.length > 0 && !loading && selectedTerm) {
+                    updateURL(selectedTerm, currentIndex);
                 }
-            }, [currentIndex, selectedQuarter, handouts, loading]);
+            }, [currentIndex, selectedTerm, handouts, loading]);
 
-            const fetchHandouts = async (quarter, urlData = null) => {
+            const fetchHandouts = async (term, urlData = null) => {
                 try {
                     setLoading(true);
                     setError(null);
-                    const sheetUrl = `${BASE_SHEET_URL}?gid=${getGidForQuarter(quarter)}&single=true&output=csv`;
+                    const sheetUrl = `${BASE_SHEET_URL}?gid=${getGidForTerm(term)}&single=true&output=csv`;
                     
                     const response = await fetch(sheetUrl);
                     if (!response.ok) throw new Error("Could not connect to the data source.");
@@ -132,12 +134,10 @@
                     
                     for (let i = 1; i < rows.length; i++) {
                         const row = rows[i].trim();
-                        // Regex to handle potential quotes in CSV
                         const match = row.match(/^"([^"]*)","([^"]*)"$/) || row.match(/^([^,]*),(.*)$/);
                         if (match) {
                             const title = match[1].trim();
                             const rawUrls = match[2].trim();
-                            // Split by comma to handle multiple photos
                             const imageUrls = rawUrls.split(',').map(url => url.trim().replace(/^"|"$/g, ''));
                             
                             data.push({ title, imageUrls });
@@ -146,7 +146,7 @@
                     
                     setHandouts(data);
                     const targetData = urlData || parseURL();
-                    if (targetData && targetData.quarter === quarter && targetData.index < data.length) {
+                    if (targetData && targetData.term === term && targetData.index < data.length) {
                         setCurrentIndex(targetData.index);
                     } else {
                         setCurrentIndex(0);
@@ -158,15 +158,20 @@
                 }
             };
 
-            const getGidForQuarter = (q) => {
-                const gidMap = { '1st': '0', '2nd': '475905152', '3rd': '663162933', '4th': '1406145422' };
-                return gidMap[q];
+            // TODO: Populate these keys with your corresponding Grade 9 sheet tab GIDs
+            const getGidForTerm = (t) => {
+                const gidMap = { 
+                    'Term-1': '0',          // Place your Term 1 Sheet Tab GID here
+                    'Term-2': '475905152',  // Place your Term 2 Sheet Tab GID here
+                    'Term-3': '663162933'   // Place your Term 3 Sheet Tab GID here
+                };
+                return gidMap[t] || '0';
             };
 
-            const changeQuarter = (q) => {
-                if (q !== selectedQuarter) {
+            const changeTerm = (t) => {
+                if (t !== selectedTerm) {
                     setMenuOpen(false);
-                    setSelectedQuarter(q);
+                    setSelectedTerm(t);
                 }
             };
 
@@ -177,10 +182,10 @@
                 });
             };
 
-            if (loading || !selectedQuarter) {
+            if (loading || !selectedTerm) {
                 return (
-                    <div className="min-h-screen bg-indigo-50 flex items-center justify-center">
-                        <Loader size={48} className="animate-spin text-indigo-600" />
+                    <div className="min-h-screen bg-sky-50 flex items-center justify-center">
+                        <Loader size={48} className="animate-spin text-sky-600" />
                     </div>
                 );
             }
@@ -193,10 +198,10 @@
                         </div>
                     )}
 
-                    <header className="bg-indigo-600 text-white shadow-lg sticky top-0 z-30">
+                    <header className="bg-sky-600 text-white shadow-lg sticky top-0 z-30">
                         <div className="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
                             <h1 className="text-xl md:text-2xl font-black tracking-tight">Grade 9 Math Handouts</h1>
-                            <button onClick={() => setMenuOpen(!menuOpen)} className="p-2 hover:bg-indigo-700 rounded-lg lg:hidden transition-colors">
+                            <button onClick={() => setMenuOpen(!menuOpen)} className="p-2 hover:bg-sky-700 rounded-lg lg:hidden transition-colors">
                                 {menuOpen ? <X size={24} /> : <Menu size={24} />}
                             </button>
                         </div>
@@ -206,22 +211,26 @@
                         {/* Sidebar */}
                         <aside className={`${menuOpen ? 'translate-x-0' : '-translate-x-full'} fixed lg:relative lg:translate-x-0 z-20 w-80 bg-white border-r border-slate-200 shadow-xl lg:shadow-none transition-transform duration-300 h-full overflow-y-auto`}>
                             <div className="p-5">
-                                <h2 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">Quarters</h2>
-                                <div className="grid grid-cols-2 gap-2 mb-8">
-                                    {quarters.map((q) => (
-                                        <button key={q} onClick={() => changeQuarter(q)} className={`py-2 px-3 rounded-lg font-bold text-sm transition-all ${selectedQuarter === q ? 'bg-indigo-600 text-white shadow-md' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
-                                            {q}
+                                <h2 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">Academic Terms</h2>
+                                <div className="grid grid-cols-3 gap-1.5 mb-8">
+                                    {terms.map((t) => (
+                                        <button key={t} onClick={() => changeTerm(t)} className={`py-2 px-1 rounded-lg font-bold text-xs text-center transition-all ${selectedTerm === t ? 'bg-sky-600 text-white shadow-md' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}>
+                                            {t.replace('-', ' ')}
                                         </button>
                                     ))}
                                 </div>
                                 
                                 <h2 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-3">Lessons</h2>
                                 <nav className="space-y-1">
-                                    {handouts.map((h, i) => (
-                                        <button key={i} onClick={() => { setCurrentIndex(i); setMenuOpen(false); }} className={`w-full text-left p-3 rounded-xl text-sm transition-all ${currentIndex === i ? 'bg-indigo-50 text-indigo-700 font-bold border-l-4 border-indigo-600' : 'hover:bg-slate-50 text-slate-600'}`}>
-                                            {h.title}
-                                        </button>
-                                    ))}
+                                    {handouts.length > 0 ? (
+                                        handouts.map((h, i) => (
+                                            <button key={i} onClick={() => { setCurrentIndex(i); setMenuOpen(false); }} className={`w-full text-left p-3 rounded-xl text-sm transition-all ${currentIndex === i ? 'bg-sky-50 text-sky-700 font-bold border-l-4 border-sky-600' : 'hover:bg-slate-50 text-slate-600'}`}>
+                                                {h.title}
+                                            </button>
+                                        ))
+                                    ) : (
+                                        <p className="text-sm text-slate-400 italic p-3">No lessons found for this term.</p>
+                                    )}
                                 </nav>
                             </div>
                         </aside>
@@ -229,52 +238,60 @@
                         {/* Main Content */}
                         <main className="flex-1 p-4 md:p-8 overflow-y-auto bg-slate-50">
                             <div className="max-w-3xl mx-auto">
-                                <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                                    <div>
-                                        <span className="bg-indigo-100 text-indigo-700 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-tighter">{selectedQuarter} Quarter</span>
-                                        <h2 className="text-xl md:text-2xl font-extrabold text-slate-800 mt-1">{handouts[currentIndex]?.title}</h2>
+                                {error ? (
+                                    <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-xl text-center font-medium">
+                                        {error}
                                     </div>
-                                    <button onClick={copyCurrentURL} className="flex items-center gap-2 text-indigo-600 hover:bg-indigo-50 px-4 py-2 rounded-xl transition-all font-bold text-sm border border-indigo-100">
-                                        <Share size={18} /> Share Link
-                                    </button>
-                                </div>
-
-                                {/* Multi-Image Rendering */}
-                                <div className="space-y-4 mb-8">
-                                    {handouts[currentIndex]?.imageUrls.map((url, idx) => (
-                                        <div key={idx} className="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden">
-                                            <img 
-                                                src={url} 
-                                                alt={`${handouts[currentIndex]?.title} - Part ${idx + 1}`} 
-                                                className="w-full h-auto block" 
-                                                loading="lazy"
-                                            />
+                                ) : (
+                                    <>
+                                        <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 mb-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                                            <div>
+                                                <span className="bg-sky-100 text-sky-700 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-tighter">{selectedTerm.replace('-', ' ')}</span>
+                                                <h2 className="text-xl md:text-2xl font-extrabold text-slate-800 mt-1">{handouts[currentIndex]?.title || "Loading Lesson..."}</h2>
+                                            </div>
+                                            <button onClick={copyCurrentURL} disabled={handouts.length === 0} className="flex items-center gap-2 text-sky-600 hover:bg-sky-50 disabled:opacity-50 px-4 py-2 rounded-xl transition-all font-bold text-sm border border-sky-100">
+                                                <Share size={18} /> Share Link
+                                            </button>
                                         </div>
-                                    ))}
-                                </div>
 
-                                {/* Controls */}
-                                <div className="flex items-center justify-between bg-white rounded-2xl shadow-lg border border-slate-200 p-4 sticky bottom-0">
-                                    <button 
-                                        onClick={() => currentIndex > 0 && setCurrentIndex(currentIndex - 1)} 
-                                        disabled={currentIndex === 0} 
-                                        className="flex items-center gap-2 px-4 md:px-6 py-3 rounded-xl font-bold bg-indigo-600 text-white disabled:bg-slate-100 disabled:text-slate-400 transition-all active:scale-95"
-                                    >
-                                        <ChevronLeft size={20} /> <span className="hidden md:inline">Previous</span>
-                                    </button>
-                                    
-                                    <span className="text-slate-500 font-bold tabular-nums">
-                                        {currentIndex + 1} <span className="text-slate-300 mx-1">/</span> {handouts.length}
-                                    </span>
+                                        {/* Multi-Image Rendering */}
+                                        <div className="space-y-4 mb-8">
+                                            {handouts[currentIndex]?.imageUrls.map((url, idx) => (
+                                                <div key={idx} className="bg-white rounded-2xl shadow-md border border-slate-200 overflow-hidden">
+                                                    <img 
+                                                        src={url} 
+                                                        alt={`${handouts[currentIndex]?.title} - Part ${idx + 1}`} 
+                                                        className="w-full h-auto block" 
+                                                        loading="lazy"
+                                                    />
+                                                </div>
+                                            ))}
+                                        </div>
 
-                                    <button 
-                                        onClick={() => currentIndex < handouts.length - 1 && setCurrentIndex(currentIndex + 1)} 
-                                        disabled={currentIndex === handouts.length - 1} 
-                                        className="flex items-center gap-2 px-4 md:px-6 py-3 rounded-xl font-bold bg-indigo-600 text-white disabled:bg-slate-100 disabled:text-slate-400 transition-all active:scale-95"
-                                    >
-                                        <span className="hidden md:inline">Next</span> <ChevronRight size={20} />
-                                    </button>
-                                </div>
+                                        {/* Controls */}
+                                        <div className="flex items-center justify-between bg-white rounded-2xl shadow-lg border border-slate-200 p-4 sticky bottom-0">
+                                            <button 
+                                                onClick={() => currentIndex > 0 && setCurrentIndex(currentIndex - 1)} 
+                                                disabled={currentIndex === 0} 
+                                                className="flex items-center gap-2 px-4 md:px-6 py-3 rounded-xl font-bold bg-sky-600 text-white disabled:bg-slate-100 disabled:text-slate-400 transition-all active:scale-95"
+                                            >
+                                                <ChevronLeft size={20} /> <span className="hidden md:inline">Previous</span>
+                                            </button>
+                                            
+                                            <span className="text-slate-500 font-bold tabular-nums">
+                                                {handouts.length > 0 ? currentIndex + 1 : 0} <span className="text-slate-300 mx-1">/</span> {handouts.length}
+                                            </span>
+
+                                            <button 
+                                                onClick={() => currentIndex < handouts.length - 1 && setCurrentIndex(currentIndex + 1)} 
+                                                disabled={handouts.length === 0 || currentIndex === handouts.length - 1} 
+                                                className="flex items-center gap-2 px-4 md:px-6 py-3 rounded-xl font-bold bg-sky-600 text-white disabled:bg-slate-100 disabled:text-slate-400 transition-all active:scale-95"
+                                            >
+                                                <span className="hidden md:inline">Next</span> <ChevronRight size={20} />
+                                            </button>
+                                        </div>
+                                    </>
+                                )}
                             </div>
                         </main>
                     </div>
